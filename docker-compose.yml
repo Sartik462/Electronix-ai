@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  backend:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/model:/app/model
+      - ./backend/data.jsonl:/app/data.jsonl
+    environment:
+      - PYTHONPATH=/app
+      - MODEL_PATH=/app/model
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - electronix-network
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    environment:
+      - REACT_APP_API_URL=http://localhost:8000
+    networks:
+      - electronix-network
+
+  # Optional GPU-enabled backend service
+  backend-gpu:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile.gpu
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./backend/model:/app/model
+      - ./backend/data.jsonl:/app/data.jsonl
+    environment:
+      - PYTHONPATH=/app
+      - MODEL_PATH=/app/model
+      - CUDA_VISIBLE_DEVICES=0
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    profiles:
+      - gpu
+    networks:
+      - electronix-network
+
+networks:
+  electronix-network:
+    driver: bridge
+
+volumes:
+  model_weights:
+    driver: local
